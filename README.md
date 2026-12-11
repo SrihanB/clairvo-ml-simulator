@@ -2,11 +2,13 @@
 
 A machine-learning model that estimates how likely each vehicle listing is to be acquired, plus a Streamlit app for exploring how different offer levels might change expected acquisitions.
 
-Built in April 2026 as a four-hour technical assessment for Clairvo (formerly Carweiser), using automotive marketplace data supplied by the company. It is an assessment prototype, not a production forecasting system. **The data is confidential and is not included in this repository.**
+**58,272 vehicles · 0.704 holdout ROC-AUC (recorded) · built in a four-hour assessment**
+
+Built in April 2026 as a technical assessment for Clairvo (formerly Carweiser), using automotive marketplace data supplied by the company. It is an assessment prototype, not a production forecasting system. **The data is confidential and is not included in this repository.**
 
 ![Clairvo vehicle acquisition simulator](docs/simulator.png)
 
-*The simulator with the offer-aggressiveness slider set to +10%. Vehicle identifiers are blurred.*
+*The simulator with the offer-aggressiveness slider set to +10%. Vehicle IDs and prices are blurred.*
 
 ---
 
@@ -63,7 +65,7 @@ Some offer-level information, such as which offer was accepted or selected, is o
 
 The training code guards against this with an explicit allow-list of features (`infer_feature_columns`). Outcome-linked fields such as the selected offer value are excluded from training. The simulator does not fully follow the same rule; see Limitations.
 
-**Holdout ROC-AUC: 0.704**, as recorded by the submitted app on April 9, 2026 (the app displays the score saved with the trained model). It cannot be re-run here without the confidential data.
+**Holdout ROC-AUC: 0.704**, as recorded by the submitted app on April 9, 2026, the same day this code was committed. The app displays the score saved with the trained model. Because the confidential data isn't available here, the score can't be re-run to confirm it was produced by exactly the script in this repository.
 
 ## Simulator (`app.py`)
 
@@ -72,22 +74,19 @@ The app loads the trained model and the processed vehicle table, then lets you a
 For each setting it:
 
 1. **Scales offers.** Each vehicle's generated offer is its base offer multiplied by `1 + aggressiveness / 100`. The offer aggregates fed to the model are updated to match.
-2. **Re-scores vehicles.** The model predicts a new acquisition probability for every vehicle. A small fixed adjustment proportional to the change in offer amount is then added, so that higher offers move probability upward (see Limitations).
+2. **Re-scores vehicles.** The model predicts a new acquisition probability for every vehicle. A fixed adjustment proportional to the change in offer amount is then added, so that higher offers move probability upward (see Limitations).
 3. **Estimates acquisitions.** Expected acquisitions are the sum of per-vehicle probabilities, shown for the baseline and the adjusted scenario.
 4. **Flags unusual bids.** An offer is flagged as an outlier if it is above 120% or below 60% of the vehicle's asking price. The app reports baseline outliers, outliers at the current setting, and outliers newly created by the change.
 5. **Shows vehicle-level detail.** A table lists each vehicle's base and adjusted offer, baseline and adjusted probability, and the change.
 
-## Limitations
+## Limitations & future improvements
 
-This was built under a four-hour time limit, and it is a predictive scenario tool, not a measurement of what would happen if offers actually changed.
+This was built under a four-hour time limit as a predictive scenario tool, not a measurement of what would happen if offers actually changed. The main limitations, and how a production version would address them:
 
-- **Not causal.** The model learns associations between offers and acquisitions in historical data. It cannot show that raising an offer would cause an acquisition.
-- **Part of the offer effect is set by hand.** The upward adjustment in step 2 is a fixed heuristic, not something the model learned. Differences between scenarios therefore reflect that constant as well as the model, and shouldn't be read as evidence of how acquisitions respond to offers.
-- **Probabilities are not calibrated.** The model uses balanced class weights, which inflate predicted probabilities, so expected-acquisition totals are not forecasts of real counts.
-- **The simulator reuses an outcome-linked field.** The base offer is taken from the selected offer value when one exists, which training deliberately excludes. Because the scenario also rebuilds offer features this way while the baseline uses training-time probabilities, the difference is not zero at 0% aggressiveness.
-- **Random, not time-based, split.** A split by date would better reflect how the model would perform on future listings.
-- **Missing prices distort scenarios.** When a vehicle has no base offer or asking price, its generated offer is set to 0, which can produce large, meaningless probability swings for those vehicles. Totals in the app should be read with that in mind.
-- **No prediction-time cutoff.** Offer aggregates use all offers on a vehicle, so it isn't confirmed that every remaining feature would have been available at the point a prediction would be made.
+- **Scenario results are associative and partly hand-tuned.** The model learns associations from historical data, not the causal effect of changing an offer. The simulator also adds a fixed heuristic so higher offers move probability upward, so differences between scenarios reflect that constant as well as the model. *Next step:* remove the heuristic and estimate offer effects from experiments or causal methods.
+- **Probabilities aren't calibrated.** Balanced class weights inflate predicted probabilities, so expected-acquisition totals are not forecasts of real counts. *Next step:* calibrate probabilities (e.g., Platt scaling or isotonic regression) before summing them.
+- **Feature timing isn't fully enforced.** Training excludes outcome-linked fields, but the simulator builds its base offer from the selected offer value when one exists, and offer aggregates use all offers on a vehicle with no prediction-time cutoff. This is also why the difference isn't zero at 0% aggressiveness. *Next step:* build features from a snapshot at prediction time and share one feature pipeline between training and the simulator.
+- **Validation and missing data.** The train/test split is random rather than time-based, and vehicles with no base offer or asking price get a generated offer of 0, which causes large, meaningless probability swings. *Next step:* validate on later listings and handle missing prices explicitly.
 
 ## Setup
 

@@ -1,0 +1,12 @@
+# Confidential company data and anything generated from it
+data/
+outputs/
+models/
+*.csv
+*.joblib
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.streamlit/secrets.toml
